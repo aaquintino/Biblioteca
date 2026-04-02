@@ -1,0 +1,44 @@
+-- Patch incremental para ISBN cache e recuperação de senha
+
+CREATE TABLE IF NOT EXISTS isbn_cache (
+  id SERIAL PRIMARY KEY,
+  isbn_normalizado VARCHAR(20) NOT NULL UNIQUE
+);
+
+ALTER TABLE isbn_cache
+  ADD COLUMN IF NOT EXISTS fonte VARCHAR(50),
+  ADD COLUMN IF NOT EXISTS fonte_detalhe VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS titulo TEXT,
+  ADD COLUMN IF NOT EXISTS subtitulo TEXT,
+  ADD COLUMN IF NOT EXISTS autores JSONB NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS editora TEXT,
+  ADD COLUMN IF NOT EXISTS categorias JSONB NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS ano_publicacao INTEGER,
+  ADD COLUMN IF NOT EXISTS paginas INTEGER,
+  ADD COLUMN IF NOT EXISTS sinopse TEXT,
+  ADD COLUMN IF NOT EXISTS capa_url TEXT,
+  ADD COLUMN IF NOT EXISTS capa_small_url TEXT,
+  ADD COLUMN IF NOT EXISTS capa_medium_url TEXT,
+  ADD COLUMN IF NOT EXISTS capa_large_url TEXT,
+  ADD COLUMN IF NOT EXISTS google_books_id TEXT,
+  ADD COLUMN IF NOT EXISTS openlibrary_id TEXT,
+  ADD COLUMN IF NOT EXISTS payload JSONB,
+  ADD COLUMN IF NOT EXISTS score INTEGER,
+  ADD COLUMN IF NOT EXISTS sucesso BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS criado_em TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ADD COLUMN IF NOT EXISTS atualizado_em TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+CREATE INDEX IF NOT EXISTS idx_isbn_cache_atualizado_em ON isbn_cache (atualizado_em DESC);
+CREATE INDEX IF NOT EXISTS idx_isbn_cache_fonte ON isbn_cache (fonte);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  token_hash VARCHAR(64) NOT NULL UNIQUE,
+  expires_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+  used_at TIMESTAMP WITHOUT TIME ZONE NULL,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id ON password_reset_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_expires_at ON password_reset_tokens(expires_at);
