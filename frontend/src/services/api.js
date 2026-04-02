@@ -2,9 +2,10 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'http://localhost:5000/api'
+  baseURL: process.env.REACT_APP_API_URL || 'http://localhost:5000/api'
 });
 
+// Adiciona o token JWT em todas as requisições
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
   if (token) {
@@ -12,6 +13,19 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// Redireciona para o login automaticamente quando o token expirar (401)
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('usuario');
+      window.location.href = '/';
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const login = async (username, senha) => {
   const response = await api.post('/auth/login', { username, senha });

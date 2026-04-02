@@ -4,6 +4,7 @@ import api from '../services/api';
 const Dashboard = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState(null);
 
   useEffect(() => {
     const fetchDashboard = async () => {
@@ -12,6 +13,7 @@ const Dashboard = () => {
         setData(response.data);
       } catch (error) {
         console.error('Erro ao carregar dashboard:', error);
+        setErro('Não foi possível carregar o dashboard. Verifique sua conexão e tente novamente.');
       } finally {
         setLoading(false);
       }
@@ -21,7 +23,21 @@ const Dashboard = () => {
   }, []);
 
   if (loading) {
-    return <div className="page" style={styles.page}>Carregando dashboard...</div>;
+    return <div style={styles.page}><p style={styles.empty}>Carregando dashboard...</p></div>;
+  }
+
+  if (erro) {
+    return (
+      <div style={styles.page}>
+        <div style={styles.errorBox}>
+          <strong>Erro ao carregar dashboard</strong>
+          <p style={{ margin: '8px 0 0' }}>{erro}</p>
+          <button onClick={() => window.location.reload()} style={styles.retryBtn}>
+            Tentar novamente
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const totais = data?.totais || {};
@@ -110,6 +126,8 @@ const MetricCard = ({ title, value, label }) => (
 
 const styles = {
   page: { padding: '24px', maxWidth: '1400px', margin: '0 auto' },
+  errorBox: { background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px', padding: '24px', color: '#991b1b', maxWidth: '500px', margin: '48px auto' },
+  retryBtn: { marginTop: '16px', padding: '8px 20px', background: '#1B5E4E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 },
   title: { fontSize: '28px', color: '#1B5E4E', marginBottom: '24px' },
   gridCards: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '18px', marginBottom: '24px' },
   metricCard: { background: 'white', padding: '24px', borderRadius: '14px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' },
