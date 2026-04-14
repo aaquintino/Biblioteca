@@ -151,7 +151,8 @@ const Emprestimos = () => {
       }
     };
     fetchAvailability();
-  }, [showModal, modalType, formData.livro_id]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showModal, modalType, formData.livro_id, formData.data_reserva_desejada]);
 
   const membrosFiltrados = useMemo(() => {
     const termo = searchMembro.trim().toLowerCase();
