@@ -23,19 +23,10 @@ router.get('/', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT
-         e.id,
-         e.livro_id,
-         e.codigo_exemplar,
-         e.numero_exemplar,
-         e.disponivel,
-         e.status,
-         e.estado_conservacao,
-         e.observacoes,
-         e.criado_em,
-         e.atualizado_em,
-         l.titulo,
-         l.isbn,
-         l.subtitulo
+         e.id, e.livro_id, e.codigo_exemplar, e.numero_exemplar,
+         e.disponivel, e.status, e.estado_conservacao,
+         e.observacoes, e.criado_em, e.atualizado_em,
+         l.titulo, l.isbn, l.subtitulo
        FROM exemplares e
        JOIN livros l ON l.id = e.livro_id
        WHERE l.biblioteca_id = $1
@@ -54,16 +45,9 @@ router.get('/livro/:livro_id', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT
-         e.id,
-         e.livro_id,
-         e.codigo_exemplar,
-         e.numero_exemplar,
-         e.disponivel,
-         e.status,
-         e.estado_conservacao,
-         e.observacoes,
-         e.criado_em,
-         e.atualizado_em
+         e.id, e.livro_id, e.codigo_exemplar, e.numero_exemplar,
+         e.disponivel, e.status, e.estado_conservacao,
+         e.observacoes, e.criado_em, e.atualizado_em
        FROM exemplares e
        JOIN livros l ON l.id = e.livro_id
        WHERE e.livro_id = $1 AND l.biblioteca_id = $2
@@ -81,20 +65,10 @@ router.get('/:id', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT
-         e.id,
-         e.livro_id,
-         e.codigo_exemplar,
-         e.numero_exemplar,
-         e.disponivel,
-         e.status,
-         e.estado_conservacao,
-         e.observacoes,
-         e.criado_em,
-         e.atualizado_em,
-         l.titulo,
-         l.isbn,
-         l.subtitulo,
-         l.ano_publicacao
+         e.id, e.livro_id, e.codigo_exemplar, e.numero_exemplar,
+         e.disponivel, e.status, e.estado_conservacao,
+         e.observacoes, e.criado_em, e.atualizado_em,
+         l.titulo, l.isbn, l.subtitulo, l.ano_publicacao
        FROM exemplares e
        JOIN livros l ON l.id = e.livro_id
        WHERE e.id = $1 AND l.biblioteca_id = $2`,
@@ -119,9 +93,7 @@ router.put('/:id/disponibilidade', async (req, res) => {
     const status = disponivel ? 'disponivel' : 'indisponivel';
     const result = await pool.query(
       `UPDATE exemplares
-          SET disponivel = $1,
-              status = $2,
-              atualizado_em = CURRENT_TIMESTAMP
+          SET disponivel = $1, status = $2, atualizado_em = CURRENT_TIMESTAMP
         WHERE id = $3
         RETURNING *`,
       [Boolean(disponivel), status, req.params.id]

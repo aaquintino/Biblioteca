@@ -47,8 +47,7 @@ router.put('/:id/concluir', async (req, res) => {
     }
 
     const current = await client.query(
-      `${ocorrenciaSelect}
-       WHERE o.id = $1`,
+      `${ocorrenciaSelect} WHERE o.id = $1`,
       [req.params.id]
     );
 
@@ -73,9 +72,7 @@ router.put('/:id/concluir', async (req, res) => {
 
     if (['reposto', 'substituido'].includes(status_reposicao)) {
       const nextNumberResult = await client.query(
-        `SELECT COALESCE(MAX(numero_exemplar), 0)::int AS max_num
-           FROM exemplares
-          WHERE livro_id = $1`,
+        `SELECT COALESCE(MAX(numero_exemplar), 0)::int AS max_num FROM exemplares WHERE livro_id = $1`,
         [ocorrencia.livro_id]
       );
       const nextNumber = (nextNumberResult.rows[0]?.max_num || 0) + 1;
@@ -84,7 +81,7 @@ router.put('/:id/concluir', async (req, res) => {
       await client.query(
         `INSERT INTO exemplares (
           livro_id, codigo_exemplar, numero_exemplar, disponivel, status, criado_em, atualizado_em
-        ) VALUES ($1,$2,$3,true,'disponivel',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`,
+         ) VALUES ($1,$2,$3,true,'disponivel',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`,
         [ocorrencia.livro_id, codigo, nextNumber]
       );
 

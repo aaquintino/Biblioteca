@@ -49,9 +49,7 @@ const reservaSelect = `
 router.get('/', async (req, res) => {
   try {
     const result = await pool.query(
-      `${reservaSelect}
-       WHERE m.biblioteca_id = $1
-       ORDER BY r.data_reserva ASC, r.id ASC`,
+      `${reservaSelect} WHERE m.biblioteca_id = $1 ORDER BY r.data_reserva ASC, r.id ASC`,
       [req.usuario?.biblioteca_id || 1]
     );
     res.json(result.rows);
@@ -64,9 +62,7 @@ router.get('/', async (req, res) => {
 router.get('/ativas', async (req, res) => {
   try {
     const result = await pool.query(
-      `${reservaSelect}
-       WHERE m.biblioteca_id = $1 AND r.status = 'ativa'
-       ORDER BY r.data_reserva ASC, r.id ASC`,
+      `${reservaSelect} WHERE m.biblioteca_id = $1 AND r.status = 'ativa' ORDER BY r.data_reserva ASC, r.id ASC`,
       [req.usuario?.biblioteca_id || 1]
     );
     res.json(result.rows);
@@ -81,10 +77,7 @@ router.get('/disponibilidade/:livroId', async (req, res) => {
   try {
     const startDate = req.query.start_date ? toDateOnly(req.query.start_date) : new Date();
     const days = Math.max(30, parseInt(req.query.days || HORIZON_DAYS, 10));
-    const availability = await getAvailabilityMap(pool, biblioteca_id, req.params.livroId, {
-      startDate,
-      days
-    });
+    const availability = await getAvailabilityMap(pool, biblioteca_id, req.params.livroId, { startDate, days });
 
     res.json({
       livro_id: Number(req.params.livroId),
@@ -135,8 +128,7 @@ router.post('/', async (req, res) => {
     }
 
     const reservaExiste = await client.query(
-      `SELECT id FROM reservas
-        WHERE membro_id = $1 AND livro_id = $2 AND status = 'ativa'`,
+      `SELECT id FROM reservas WHERE membro_id = $1 AND livro_id = $2 AND status = 'ativa'`,
       [membro_id, livro_id]
     );
 
@@ -165,8 +157,7 @@ router.post('/', async (req, res) => {
 
     const result = await client.query(
       `INSERT INTO reservas (membro_id, livro_id, data_reserva, data_expiracao, status, observacoes)
-       VALUES ($1, $2, $3, $4, 'ativa', $5)
-       RETURNING *`,
+       VALUES ($1, $2, $3, $4, 'ativa', $5) RETURNING *`,
       [membro_id, livro_id, formatDate(dataDesejada), formatDate(dataExpiracao), observacoes || null]
     );
 
@@ -190,8 +181,7 @@ router.put('/:id/cancelar', async (req, res) => {
   try {
     const result = await pool.query(
       `UPDATE reservas
-          SET status = 'cancelada',
-              observacoes = COALESCE($1, observacoes)
+          SET status = 'cancelada', observacoes = COALESCE($1, observacoes)
         WHERE id = $2 AND status = 'ativa'
         RETURNING *`,
       [motivo || null, req.params.id]
@@ -211,10 +201,7 @@ router.put('/:id/cancelar', async (req, res) => {
 router.put('/:id/atender', async (req, res) => {
   try {
     const result = await pool.query(
-      `UPDATE reservas
-          SET status = 'atendida'
-        WHERE id = $1 AND status = 'ativa'
-        RETURNING *`,
+      `UPDATE reservas SET status = 'atendida' WHERE id = $1 AND status = 'ativa' RETURNING *`,
       [req.params.id]
     );
 
@@ -226,25 +213,6 @@ router.put('/:id/atender', async (req, res) => {
   } catch (error) {
     console.error('Erro ao atender reserva:', error);
     res.status(500).json({ error: 'Erro ao atender reserva' });
-  }
-});
-
-router.delete('/expiradas', async (req, res) => {
-  try {
-    const result = await pool.query(
-      `UPDATE reservas
-          SET status = 'expirada'
-        WHERE status = 'ativa' AND data_expiracao < CURRENT_DATE
-        RETURNING id`
-    );
-
-    res.json({
-      message: `${result.rows.length} reservas expiradas foram atualizadas`,
-      total: result.rows.length
-    });
-  } catch (error) {
-    console.error('Erro ao limpar reservas expiradas:', error);
-    res.status(500).json({ error: 'Erro ao limpar reservas expiradas' });
   }
 });
 

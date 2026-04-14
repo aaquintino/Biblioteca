@@ -10,16 +10,7 @@ router.get('/membros', async (req, res) => {
   const ws = wb.addWorksheet('membros');
 
   const { rows } = await pool.query(
-    `SELECT
-       id,
-       biblioteca_id,
-       nome_completo,
-       email,
-       telefone,
-       celular,
-       cpf,
-       professor_ebd,
-       ativo
+    `SELECT id, biblioteca_id, nome_completo, email, telefone, celular, cpf, professor_ebd, ativo
      FROM membros
      WHERE biblioteca_id = $1
      ORDER BY nome_completo`,

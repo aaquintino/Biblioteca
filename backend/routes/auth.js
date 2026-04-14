@@ -45,11 +45,9 @@ async function ensurePasswordResetTable() {
       created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
-
   await pool.query('CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id ON password_reset_tokens(user_id)');
   await pool.query('CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_expires_at ON password_reset_tokens(expires_at)');
 }
-
 
 router.post('/login', async (req, res) => {
   const { username, senha } = req.body;
@@ -132,10 +130,8 @@ router.post('/esqueci-senha', async (req, res) => {
     const expiresAt = getTokenExpiryDate();
 
     await pool.query('DELETE FROM password_reset_tokens WHERE user_id = $1', [usuario.id]);
-
     await pool.query(
-      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
-       VALUES ($1, $2, $3)`,
+      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
       [usuario.id, tokenHash, expiresAt]
     );
 
@@ -236,11 +232,7 @@ router.get('/validar-reset-token', async (req, res) => {
       return res.status(400).json({ valid: false, error: 'Este link expirou.' });
     }
 
-    return res.json({
-      valid: true,
-      email: tokenRow.email,
-      nome: tokenRow.nome
-    });
+    return res.json({ valid: true, email: tokenRow.email, nome: tokenRow.nome });
   } catch (error) {
     console.error('Erro ao validar token de reset:', error);
     return res.status(500).json({

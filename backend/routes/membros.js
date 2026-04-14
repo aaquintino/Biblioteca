@@ -6,7 +6,7 @@ const router = express.Router();
 const membrosSelect = `
   SELECT id, biblioteca_id, nome_completo, cpf, data_nascimento, telefone, celular,
          email, cep, endereco, numero, complemento, bairro, cidade, estado,
-         professor_ebd, cargo, observacoes, ativo, created_at, updated_at
+         professor_ebd, cargo, observacoes, ativo, criado_em, atualizado_em
   FROM membros
 `;
 
@@ -110,10 +110,7 @@ router.post('/', async (req, res) => {
       ]
     );
 
-    res.status(201).json({
-      message: 'Membro cadastrado com sucesso',
-      membro: result.rows[0]
-    });
+    res.status(201).json({ message: 'Membro cadastrado com sucesso', membro: result.rows[0] });
   } catch (error) {
     console.error('Erro ao criar membro:', error);
     res.status(500).json({ error: 'Erro ao criar membro', details: error.message });
@@ -152,23 +149,12 @@ router.put('/:id', async (req, res) => {
 
     const result = await pool.query(
       `UPDATE membros SET
-        nome_completo = $1,
-        cpf = $2,
-        data_nascimento = $3,
-        telefone = $4,
-        celular = $5,
-        email = $6,
-        cep = $7,
-        endereco = $8,
-        numero = $9,
-        complemento = $10,
-        bairro = $11,
-        cidade = $12,
-        estado = $13,
-        professor_ebd = $14,
-        cargo = $15,
-        observacoes = $16,
-        updated_at = CURRENT_TIMESTAMP
+        nome_completo = $1, cpf = $2, data_nascimento = $3,
+        telefone = $4, celular = $5, email = $6, cep = $7,
+        endereco = $8, numero = $9, complemento = $10,
+        bairro = $11, cidade = $12, estado = $13,
+        professor_ebd = $14, cargo = $15, observacoes = $16,
+        atualizado_em = CURRENT_TIMESTAMP
       WHERE id = $17 AND biblioteca_id = $18
       RETURNING *`,
       [
@@ -192,21 +178,22 @@ router.delete('/:id', async (req, res) => {
   const biblioteca_id = req.usuario?.biblioteca_id || 1;
 
   try {
-    const usuarioVinculado = await pool.query('SELECT id FROM usuarios WHERE membro_id = $1', [id]);
+    const usuarioVinculado = await pool.query(
+      'SELECT id FROM usuarios WHERE membro_id = $1', [id]
+    );
     if (usuarioVinculado.rows.length > 0) {
       return res.status(400).json({ error: 'Não é possível desativar um membro vinculado a um usuário do sistema' });
     }
 
     const emprestimosAtivos = await pool.query(
-      `SELECT id FROM emprestimos WHERE membro_id = $1 AND status = 'ativo'`,
-      [id]
+      `SELECT id FROM emprestimos WHERE membro_id = $1 AND status = 'ativo'`, [id]
     );
     if (emprestimosAtivos.rows.length > 0) {
       return res.status(400).json({ error: 'Não é possível desativar um membro com empréstimos ativos' });
     }
 
     const result = await pool.query(
-      'UPDATE membros SET ativo = false, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND biblioteca_id = $2 RETURNING *',
+      'UPDATE membros SET ativo = false, atualizado_em = CURRENT_TIMESTAMP WHERE id = $1 AND biblioteca_id = $2 RETURNING *',
       [id, biblioteca_id]
     );
 
@@ -227,7 +214,7 @@ router.put('/:id/reativar', async (req, res) => {
 
   try {
     const result = await pool.query(
-      'UPDATE membros SET ativo = true, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND biblioteca_id = $2 RETURNING *',
+      'UPDATE membros SET ativo = true, atualizado_em = CURRENT_TIMESTAMP WHERE id = $1 AND biblioteca_id = $2 RETURNING *',
       [id, biblioteca_id]
     );
 

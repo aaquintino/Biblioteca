@@ -3,7 +3,7 @@ const pool = require('../config/database');
 
 const router = express.Router();
 
-// GET /api/editoras - Listar todas as editoras
+// GET /api/editoras
 router.get('/', async (req, res) => {
   try {
     const result = await pool.query(
@@ -17,10 +17,10 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/editoras/search?q=termo - Buscar editora
+// GET /api/editoras/search?q=termo
 router.get('/search', async (req, res) => {
   const { q } = req.query;
-  
+
   try {
     const result = await pool.query(
       'SELECT * FROM editoras WHERE biblioteca_id = $1 AND nome ILIKE $2 ORDER BY nome LIMIT 20',
@@ -33,7 +33,7 @@ router.get('/search', async (req, res) => {
   }
 });
 
-// GET /api/editoras/:id - Buscar editora por ID
+// GET /api/editoras/:id
 router.get('/:id', async (req, res) => {
   const { id } = req.params;
 
@@ -54,7 +54,7 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// POST /api/editoras - Criar nova editora
+// POST /api/editoras
 router.post('/', async (req, res) => {
   const { nome, cnpj, telefone, email, site, endereco, cidade, estado, pais } = req.body;
 
@@ -63,7 +63,6 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    // Verificar se já existe
     const existing = await pool.query(
       'SELECT id FROM editoras WHERE nome = $1 AND biblioteca_id = $2',
       [nome, req.usuario.biblioteca_id]
@@ -76,7 +75,9 @@ router.post('/', async (req, res) => {
     const result = await pool.query(
       `INSERT INTO editoras (biblioteca_id, nome, cnpj, telefone, email, site, endereco, cidade, estado, pais)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
-      [req.usuario.biblioteca_id, nome, cnpj, telefone, email, site, endereco, cidade, estado, pais]
+      [req.usuario.biblioteca_id, nome, cnpj || null, telefone || null,
+       email || null, site || null, endereco || null, cidade || null,
+       estado || null, pais || null]
     );
 
     res.status(201).json(result.rows[0]);
@@ -86,7 +87,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-// PUT /api/editoras/:id - Atualizar editora
+// PUT /api/editoras/:id
 router.put('/:id', async (req, res) => {
   const { id } = req.params;
   const { nome, cnpj, telefone, email, site, endereco, cidade, estado, pais } = req.body;
@@ -97,13 +98,15 @@ router.put('/:id', async (req, res) => {
 
   try {
     const result = await pool.query(
-      `UPDATE editoras 
-       SET nome = $1, cnpj = $2, telefone = $3, email = $4, site = $5, 
-           endereco = $6, cidade = $7, estado = $8, pais = $9, 
-           updated_at = CURRENT_TIMESTAMP
+      `UPDATE editoras
+       SET nome = $1, cnpj = $2, telefone = $3, email = $4, site = $5,
+           endereco = $6, cidade = $7, estado = $8, pais = $9,
+           atualizado_em = CURRENT_TIMESTAMP
        WHERE id = $10 AND biblioteca_id = $11
        RETURNING *`,
-      [nome, cnpj, telefone, email, site, endereco, cidade, estado, pais, id, req.usuario.biblioteca_id]
+      [nome, cnpj || null, telefone || null, email || null, site || null,
+       endereco || null, cidade || null, estado || null, pais || null,
+       id, req.usuario.biblioteca_id]
     );
 
     if (result.rows.length === 0) {
@@ -117,19 +120,18 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// DELETE /api/editoras/:id - Deletar editora
+// DELETE /api/editoras/:id
 router.delete('/:id', async (req, res) => {
   const { id } = req.params;
 
   try {
-    // Verificar se tem livros vinculados
     const livros = await pool.query(
       'SELECT COUNT(*) FROM livros WHERE editora_id = $1',
       [id]
     );
 
     if (parseInt(livros.rows[0].count) > 0) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         error: 'Não é possível excluir editora com livros vinculados',
         livros_count: parseInt(livros.rows[0].count)
       });

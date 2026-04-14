@@ -3,7 +3,7 @@ const pool = require('../config/database');
 
 const router = express.Router();
 
-// GET /api/categorias - Listar todas as categorias
+// GET /api/categorias
 router.get('/', async (req, res) => {
   try {
     const result = await pool.query(
@@ -17,10 +17,10 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/categorias/search?q=termo - Buscar categoria
+// GET /api/categorias/search?q=termo
 router.get('/search', async (req, res) => {
   const { q } = req.query;
-  
+
   try {
     const result = await pool.query(
       'SELECT * FROM categorias WHERE biblioteca_id = $1 AND nome ILIKE $2 ORDER BY nome LIMIT 20',
@@ -33,7 +33,7 @@ router.get('/search', async (req, res) => {
   }
 });
 
-// GET /api/categorias/:id - Buscar categoria por ID
+// GET /api/categorias/:id
 router.get('/:id', async (req, res) => {
   const { id } = req.params;
 
@@ -54,7 +54,7 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// POST /api/categorias - Criar nova categoria
+// POST /api/categorias
 router.post('/', async (req, res) => {
   const { nome, descricao, cor } = req.body;
 
@@ -63,7 +63,6 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    // Verificar se já existe
     const existing = await pool.query(
       'SELECT id FROM categorias WHERE nome = $1 AND biblioteca_id = $2',
       [nome, req.usuario.biblioteca_id]
@@ -76,7 +75,7 @@ router.post('/', async (req, res) => {
     const result = await pool.query(
       `INSERT INTO categorias (biblioteca_id, nome, descricao, cor)
        VALUES ($1, $2, $3, $4) RETURNING *`,
-      [req.usuario.biblioteca_id, nome, descricao, cor]
+      [req.usuario.biblioteca_id, nome, descricao || null, cor || '#047857']
     );
 
     res.status(201).json(result.rows[0]);
@@ -86,7 +85,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-// PUT /api/categorias/:id - Atualizar categoria
+// PUT /api/categorias/:id
 router.put('/:id', async (req, res) => {
   const { id } = req.params;
   const { nome, descricao, cor } = req.body;
@@ -97,11 +96,11 @@ router.put('/:id', async (req, res) => {
 
   try {
     const result = await pool.query(
-      `UPDATE categorias 
-       SET nome = $1, descricao = $2, cor = $3, updated_at = CURRENT_TIMESTAMP
+      `UPDATE categorias
+       SET nome = $1, descricao = $2, cor = $3, atualizado_em = CURRENT_TIMESTAMP
        WHERE id = $4 AND biblioteca_id = $5
        RETURNING *`,
-      [nome, descricao, cor, id, req.usuario.biblioteca_id]
+      [nome, descricao || null, cor || '#047857', id, req.usuario.biblioteca_id]
     );
 
     if (result.rows.length === 0) {
@@ -115,19 +114,18 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// DELETE /api/categorias/:id - Deletar categoria
+// DELETE /api/categorias/:id
 router.delete('/:id', async (req, res) => {
   const { id } = req.params;
 
   try {
-    // Verificar se tem livros vinculados
     const livros = await pool.query(
       'SELECT COUNT(*) FROM livros WHERE categoria_id = $1',
       [id]
     );
 
     if (parseInt(livros.rows[0].count) > 0) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         error: 'Não é possível excluir categoria com livros vinculados',
         livros_count: parseInt(livros.rows[0].count)
       });

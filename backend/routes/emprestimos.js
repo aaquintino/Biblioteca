@@ -100,9 +100,7 @@ router.post('/', async (req, res) => {
     await client.query('BEGIN');
 
     const membro = await client.query(
-      `SELECT professor_ebd, ativo
-         FROM membros
-        WHERE id = $1 AND biblioteca_id = $2`,
+      `SELECT professor_ebd, ativo FROM membros WHERE id = $1 AND biblioteca_id = $2`,
       [membro_id, biblioteca_id]
     );
 
@@ -133,9 +131,7 @@ router.post('/', async (req, res) => {
     }
 
     const emprestimosAtivos = await client.query(
-      `SELECT COUNT(*)::int AS total
-         FROM emprestimos
-        WHERE membro_id = $1 AND status = 'ativo'`,
+      `SELECT COUNT(*)::int AS total FROM emprestimos WHERE membro_id = $1 AND status = 'ativo'`,
       [membro_id]
     );
 
@@ -150,11 +146,7 @@ router.post('/', async (req, res) => {
     const dataDevolucaoPrevista = addDays(dataEmprestimo, dias);
 
     const conflitoJanela = await canCreateLoanForWindow(
-      client,
-      biblioteca_id,
-      livro_id,
-      dataEmprestimo,
-      dataDevolucaoPrevista
+      client, biblioteca_id, livro_id, dataEmprestimo, dataDevolucaoPrevista
     );
 
     if (!conflitoJanela.allowed) {
@@ -170,23 +162,14 @@ router.post('/', async (req, res) => {
       VALUES ($1,$2,$3,$4,$5,CURRENT_DATE,$6,$7,$8,'ativo',$9)
       RETURNING *`,
       [
-        biblioteca_id,
-        membro_id,
-        exemplar.rows[0].id,
-        usuario_id,
-        usuario_id,
-        dias,
-        dataDevolucaoPrevista,
-        professorEbd ? 0 : 1,
-        observacoes || null
+        biblioteca_id, membro_id, exemplar.rows[0].id, usuario_id, usuario_id,
+        dias, dataDevolucaoPrevista, professorEbd ? 0 : 1, observacoes || null
       ]
     );
 
     await client.query(
       `UPDATE exemplares
-          SET disponivel = false,
-              status = 'emprestado',
-              atualizado_em = CURRENT_TIMESTAMP
+          SET disponivel = false, status = 'emprestado', atualizado_em = CURRENT_TIMESTAMP
         WHERE id = $1`,
       [exemplar.rows[0].id]
     );
@@ -224,8 +207,7 @@ router.put('/:id/devolver', async (req, res) => {
     await client.query('BEGIN');
 
     const emprestimo = await client.query(
-      `SELECT e.*, ex.livro_id
-         FROM emprestimos e
+      `SELECT e.*, ex.livro_id FROM emprestimos e
          JOIN exemplares ex ON ex.id = e.exemplar_id
         WHERE e.id = $1 AND e.status = 'ativo'`,
       [req.params.id]
@@ -249,9 +231,7 @@ router.put('/:id/devolver', async (req, res) => {
 
     await client.query(
       `UPDATE exemplares
-          SET disponivel = true,
-              status = 'disponivel',
-              atualizado_em = CURRENT_TIMESTAMP
+          SET disponivel = true, status = 'disponivel', atualizado_em = CURRENT_TIMESTAMP
         WHERE id = $1`,
       [registro.exemplar_id]
     );
@@ -313,6 +293,9 @@ router.put('/:id/renovar', async (req, res) => {
       throw new Error(`Não é possível renovar: existem reservas/fila a partir de ${renewCheck.conflicts[0].date} e o livro deve ser devolvido.`);
     }
 
+    // Guarda a data anterior antes de atualizar
+    const dataAnterior = emprestimo.data_devolucao_prevista;
+
     await client.query(
       `UPDATE emprestimos
           SET data_devolucao_prevista = $1,
@@ -321,10 +304,14 @@ router.put('/:id/renovar', async (req, res) => {
       [renewCheck.newDue, req.params.id]
     );
 
+    // ✅ CORRIGIDO: INSERT com todos os campos NOT NULL da tabela renovacoes
     await client.query(
-      `INSERT INTO renovacoes (emprestimo_id, data_renovacao)
-       VALUES ($1, CURRENT_DATE)`,
-      [req.params.id]
+      `INSERT INTO renovacoes (
+        emprestimo_id, data_renovacao,
+        data_devolucao_anterior, nova_data_devolucao, dias_adicionados
+       )
+       VALUES ($1, CURRENT_DATE, $2, $3, $4)`,
+      [req.params.id, dataAnterior, renewCheck.newDue, 14]
     );
 
     await client.query('COMMIT');
@@ -354,8 +341,7 @@ router.post('/:id/ocorrencia', async (req, res) => {
     }
 
     const emprestimoRes = await client.query(
-      `SELECT e.*, ex.livro_id
-         FROM emprestimos e
+      `SELECT e.*, ex.livro_id FROM emprestimos e
          JOIN exemplares ex ON ex.id = e.exemplar_id
         WHERE e.id = $1 AND e.status = 'ativo'`,
       [req.params.id]
@@ -368,12 +354,10 @@ router.post('/:id/ocorrencia', async (req, res) => {
     const emprestimo = emprestimoRes.rows[0];
     const prazoReposicao = addDays(new Date(), 30);
     const novoStatus = tipo_ocorrencia === 'perda' ? 'perdido' : 'danificado';
-    const novoStatusExemplar = 'reposicao_pendente';
 
     await client.query(
       `UPDATE emprestimos
-          SET status = $1,
-              data_devolucao_real = CURRENT_DATE,
+          SET status = $1, data_devolucao_real = CURRENT_DATE,
               observacoes = COALESCE($2, observacoes)
         WHERE id = $3`,
       [novoStatus, observacoes || descricao || null, req.params.id]
@@ -381,11 +365,9 @@ router.post('/:id/ocorrencia', async (req, res) => {
 
     await client.query(
       `UPDATE exemplares
-          SET disponivel = false,
-              status = $1,
-              atualizado_em = CURRENT_TIMESTAMP
-        WHERE id = $2`,
-      [novoStatusExemplar, emprestimo.exemplar_id]
+          SET disponivel = false, status = 'reposicao_pendente', atualizado_em = CURRENT_TIMESTAMP
+        WHERE id = $1`,
+      [emprestimo.exemplar_id]
     );
 
     await client.query(
@@ -399,17 +381,11 @@ router.post('/:id/ocorrencia', async (req, res) => {
       `INSERT INTO ocorrencias_emprestimo (
         emprestimo_id, membro_id, livro_id, exemplar_id,
         tipo_ocorrencia, descricao, prazo_reposicao, status_reposicao, observacoes
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,'pendente',$8)
-      RETURNING *`,
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,'pendente',$8)
+       RETURNING *`,
       [
-        emprestimo.id,
-        emprestimo.membro_id,
-        emprestimo.livro_id,
-        emprestimo.exemplar_id,
-        tipo_ocorrencia,
-        descricao || null,
-        formatDate(prazoReposicao),
-        observacoes || null
+        emprestimo.id, emprestimo.membro_id, emprestimo.livro_id, emprestimo.exemplar_id,
+        tipo_ocorrencia, descricao || null, formatDate(prazoReposicao), observacoes || null
       ]
     );
 

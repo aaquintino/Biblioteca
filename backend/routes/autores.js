@@ -3,7 +3,7 @@ const pool = require('../config/database');
 
 const router = express.Router();
 
-// GET /api/autores - Listar todos os autores
+// GET /api/autores
 router.get('/', async (req, res) => {
   try {
     const result = await pool.query(
@@ -17,10 +17,10 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/autores/search?q=termo - Buscar autor por nome
+// GET /api/autores/search?q=termo
 router.get('/search', async (req, res) => {
   const { q } = req.query;
-  
+
   try {
     const result = await pool.query(
       'SELECT * FROM autores WHERE biblioteca_id = $1 AND nome ILIKE $2 ORDER BY nome LIMIT 20',
@@ -33,7 +33,7 @@ router.get('/search', async (req, res) => {
   }
 });
 
-// GET /api/autores/:id - Buscar autor por ID
+// GET /api/autores/:id
 router.get('/:id', async (req, res) => {
   const { id } = req.params;
 
@@ -54,7 +54,7 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// POST /api/autores - Criar novo autor
+// POST /api/autores
 router.post('/', async (req, res) => {
   const { nome, biografia, nacionalidade, data_nascimento, data_falecimento, foto_url } = req.body;
 
@@ -63,7 +63,6 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    // Verificar se já existe
     const existing = await pool.query(
       'SELECT id FROM autores WHERE nome = $1 AND biblioteca_id = $2',
       [nome, req.usuario.biblioteca_id]
@@ -76,7 +75,8 @@ router.post('/', async (req, res) => {
     const result = await pool.query(
       `INSERT INTO autores (biblioteca_id, nome, biografia, nacionalidade, data_nascimento, data_falecimento, foto_url)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [req.usuario.biblioteca_id, nome, biografia, nacionalidade, data_nascimento, data_falecimento, foto_url]
+      [req.usuario.biblioteca_id, nome, biografia || null, nacionalidade || null,
+       data_nascimento || null, data_falecimento || null, foto_url || null]
     );
 
     res.status(201).json(result.rows[0]);
@@ -86,7 +86,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-// PUT /api/autores/:id - Atualizar autor
+// PUT /api/autores/:id
 router.put('/:id', async (req, res) => {
   const { id } = req.params;
   const { nome, biografia, nacionalidade, data_nascimento, data_falecimento, foto_url } = req.body;
@@ -97,13 +97,15 @@ router.put('/:id', async (req, res) => {
 
   try {
     const result = await pool.query(
-      `UPDATE autores 
-       SET nome = $1, biografia = $2, nacionalidade = $3, 
-           data_nascimento = $4, data_falecimento = $5, foto_url = $6, 
-           updated_at = CURRENT_TIMESTAMP
+      `UPDATE autores
+       SET nome = $1, biografia = $2, nacionalidade = $3,
+           data_nascimento = $4, data_falecimento = $5, foto_url = $6,
+           atualizado_em = CURRENT_TIMESTAMP
        WHERE id = $7 AND biblioteca_id = $8
        RETURNING *`,
-      [nome, biografia, nacionalidade, data_nascimento, data_falecimento, foto_url, id, req.usuario.biblioteca_id]
+      [nome, biografia || null, nacionalidade || null,
+       data_nascimento || null, data_falecimento || null, foto_url || null,
+       id, req.usuario.biblioteca_id]
     );
 
     if (result.rows.length === 0) {
@@ -117,19 +119,18 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// DELETE /api/autores/:id - Deletar autor
+// DELETE /api/autores/:id
 router.delete('/:id', async (req, res) => {
   const { id } = req.params;
 
   try {
-    // Verificar se tem livros vinculados
     const livros = await pool.query(
       'SELECT COUNT(*) FROM livro_autores WHERE autor_id = $1',
       [id]
     );
 
     if (parseInt(livros.rows[0].count) > 0) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         error: 'Não é possível excluir autor com livros vinculados',
         livros_count: parseInt(livros.rows[0].count)
       });
